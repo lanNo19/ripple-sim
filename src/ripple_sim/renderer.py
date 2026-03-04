@@ -19,7 +19,7 @@ _TROUGHS_PALETTE: Final[tuple[int, ...]] = (15, 153, 111, 69, 63, 57, 56)
 
 _AMPLITUDE_SCALE: Final[float] = 2.5
 
-
+# need following escape characters for updating the terminal
 _RESET:       Final[bytes] = b"\033[0m"
 _HIDE_CURSOR: Final[bytes] = b"\033[?25l"
 _SHOW_CURSOR: Final[bytes] = b"\033[?25h"
@@ -27,14 +27,17 @@ _CLEAR:       Final[bytes] = b"\033[2J\033[H"
 
 
 def _fg256(n: int) -> str:
+    """Short script to convert a color into a string for dev/tty."""
     return f"\033[38;5;{n}m"
 
 def _amplitude_to_cell(amp: float) -> tuple[str, str]:
+    """Convert amplitude to corresponding character and colour of terminal representation."""
     letter = _CRESTS if amp >= 0 else _TROUGHS
     palette = _CRESTS_PALETTE if amp >= 0 else _TROUGHS_PALETTE
     level: int = min(int(abs(amp) * _AMPLITUDE_SCALE), len(letter) - 1)
 
-    return _fg256(letter[level], palette[level])
+    # the output will be: an escape sequence to set colour, and character that needs to be outputed
+    return _fg256(palette[level]), letter[level]
 
 def _renderer_invariant(self: "Renderer") -> bool:
     return self.rows > 0 and self.cols > 0
@@ -75,6 +78,10 @@ class Renderer:
         lambda self, field: field.rows == self._rows and field.cols == self._cols,
         "field dimensions must match renderer viewport",)
     def render(self, field: WaveField) -> None:
+        """
+        Only changed cells will be rendered, by comparing to
+        the last/current version of output (shadow).
+        """
 
         buffer: list[str] = []
         shadow = self._shadow
@@ -82,18 +89,21 @@ class Renderer:
 
         for r in range(rows):
             for c in range(cols):
+                # a - amplitude taken from field
                 a: float = field.sample(r, c)
                 color, char = _amplitude_to_cell(a)
                 idx = c + r * cols
+
                 if shadow[idx] != (color, char):
                     shadow[idx] = (color, char)
                     buffer.append(f"\033[{r+1};{c+1}H{color}{char}")
 
         if buffer:
-            buffer.append("\033[0m")
+            buffer.append("\033[0m") # resetting colour and attributes
             self._raw_write("".join(buffer).encode())
 
     def close(self) -> None:
+        """Restoring the cursor, no matter what fd used."""
         if not self._closed:
             self._raw_write(_RESET + _SHOW_CURSOR)
             if self._own_fd:
