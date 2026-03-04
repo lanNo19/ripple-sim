@@ -9,7 +9,6 @@ from typing import Final
 
 import icontract
 
-from prototype import Renderer
 from ripple_sim.wave_field import WaveField
 
 _CRESTS: Final[str] = " ·:+*#@"
