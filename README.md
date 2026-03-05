@@ -1,6 +1,6 @@
 # ripple-simulator
 
-An interactive terminal ripple simulator that doubles as a sandbox for practising two programming paradigms simultaneously:
+An interactive terminal ripple simulator:
 
 
 ---
